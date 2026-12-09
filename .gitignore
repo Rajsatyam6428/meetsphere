@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Production web & Electron installer artifacts
+dist/
+release/
+
+# Local user data, auth sessions, & tunnel tokens (never commit)
+server/data/
+*.db
+*.sqlite
+
+# Environment & logs
+.env
+.env.*
+*.log
+npm-debug.log*
+
+# OS junk
+.DS_Store
+Thumbs.db
