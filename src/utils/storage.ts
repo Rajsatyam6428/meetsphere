@@ -36,6 +36,7 @@ const AVATAR_COLORS = [
 ];
 
 const ENV_SERVER_URL = (import.meta.env.VITE_SERVER_URL || '').trim().replace(/\/+$/, '');
+const DEFAULT_VERCEL_BACKEND_URL = 'https://meetsphere-production.up.railway.app';
 
 function isLocalOrLanHost(host: string): boolean {
   const lower = host.toLowerCase();
@@ -146,6 +147,9 @@ export function getServerBaseUrl(overrideUrl?: string): string {
     return raw;
   }
   if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+    if (window.location.hostname.endsWith('.vercel.app')) {
+      return DEFAULT_VERCEL_BACKEND_URL;
+    }
     return '';
   }
   return 'http://localhost:3001';

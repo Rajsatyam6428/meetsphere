@@ -17,7 +17,7 @@ import {
 import { MeetSphereLogo } from './MeetSphereLogo';
 import { MobileAppModal } from './MobileAppModal';
 import { AuthUser } from '../types/meetsphere';
-import { apiUrl, normalizeServerUrl, safeJson } from '../utils/storage';
+import { apiUrl, getServerBaseUrl, normalizeServerUrl, safeJson } from '../utils/storage';
 import { captureFaceDescriptor } from '../utils/faceDescriptor';
 
 interface AuthScreenProps {
@@ -75,6 +75,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [oauthClientSecret, setOauthClientSecret] = useState('');
   const [showServerInput, setShowServerInput] = useState(false);
   const [serverDraft, setServerDraft] = useState(serverUrl || '');
+
+  useEffect(() => {
+    setServerDraft(serverUrl || '');
+  }, [serverUrl]);
   const [installerUrl, setInstallerUrl] = useState<string | null>(null);
   const [mobileModalOpen, setMobileModalOpen] = useState(false);
   const [faceModalOpen, setFaceModalOpen] = useState(false);
@@ -178,7 +182,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       }
       onAuthenticated({ token: data.token, user: data.user });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to sign in.');
+      const msg = err instanceof Error ? err.message : 'Unable to sign in.';
+      if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+        const target = getServerBaseUrl(serverUrl) || window.location.origin;
+        setError(`Cannot connect to server (${target}). Ensure the URL uses https:// and the Railway server is running.`);
+      } else {
+        setError(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -251,7 +261,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       if (!resp.ok) throw new Error(data?.error || 'Google sign-in failed.');
       onAuthenticated({ token: data.token, user: data.user });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to sign in.');
+      const msg = err instanceof Error ? err.message : 'Unable to sign in.';
+      if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+        const target = getServerBaseUrl(serverUrl) || window.location.origin;
+        setError(`Cannot connect to server (${target}). Ensure the URL uses https:// and the Railway server is running.`);
+      } else {
+        setError(msg);
+      }
     } finally {
       setLoading(false);
     }

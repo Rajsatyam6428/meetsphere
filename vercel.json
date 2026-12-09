@@ -5,7 +5,11 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|manifest\\.webmanifest|sw\\.js|icon-.*\\.png).*)",
+      "source": "/api/:path*",
+      "destination": "https://meetsphere-production.up.railway.app/api/:path*"
+    },
+    {
+      "source": "/((?!api/|assets/|manifest\\.webmanifest$|sw\\.js$|icon-.*\\.png$).*)",
       "destination": "/index.html"
     }
   ]
