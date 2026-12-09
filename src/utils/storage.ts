@@ -37,6 +37,39 @@ const AVATAR_COLORS = [
 
 const ENV_SERVER_URL = (import.meta.env.VITE_SERVER_URL || '').trim().replace(/\/+$/, '');
 
+function isLocalOrLanHost(host: string): boolean {
+  const lower = host.toLowerCase();
+  if (lower === 'localhost' || lower === '127.0.0.1' || lower === '0.0.0.0') return true;
+  if (/^192\.168\.\d+\.\d+$/.test(lower)) return true;
+  if (/^10\.\d+\.\d+\.\d+$/.test(lower)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(lower)) return true;
+  return false;
+}
+
+export function normalizeServerUrl(input?: string): string {
+  const trimmed = (input || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  let normalized = trimmed;
+  if (!/^https?:\/\//i.test(normalized)) {
+    const hostPart = normalized.split('/')[0].split(':')[0];
+    normalized = `${isLocalOrLanHost(hostPart) ? 'http' : 'https'}://${normalized}`;
+  }
+  try {
+    const parsed = new URL(normalized);
+    const isRemoteTlsHost =
+      /\.(up\.railway\.app|onrender\.com|vercel\.app|trycloudflare\.com)$/i.test(parsed.hostname) ||
+      (typeof window !== 'undefined' &&
+        window.location.protocol === 'https:' &&
+        !isLocalOrLanHost(parsed.hostname));
+    if (parsed.protocol === 'http:' && isRemoteTlsHost) {
+      parsed.protocol = 'https:';
+    }
+    return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+  } catch {
+    return normalized.replace(/\/+$/, '');
+  }
+}
+
 export function getDefaultProfile(): UserProfile {
   try {
     const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
@@ -106,9 +139,11 @@ export function getInitials(name: string): string {
 }
 
 export function getServerBaseUrl(overrideUrl?: string): string {
-  const raw = (overrideUrl ?? getDefaultProfile().serverUrl ?? ENV_SERVER_URL ?? '').trim();
+  const raw = normalizeServerUrl(
+    overrideUrl || getDefaultProfile().serverUrl || ENV_SERVER_URL || ''
+  );
   if (raw) {
-    return raw.replace(/\/+$/, '');
+    return raw;
   }
   if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
     return '';

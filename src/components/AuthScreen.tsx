@@ -17,7 +17,7 @@ import {
 import { MeetSphereLogo } from './MeetSphereLogo';
 import { MobileAppModal } from './MobileAppModal';
 import { AuthUser } from '../types/meetsphere';
-import { apiUrl, safeJson } from '../utils/storage';
+import { apiUrl, normalizeServerUrl, safeJson } from '../utils/storage';
 import { captureFaceDescriptor } from '../utils/faceDescriptor';
 
 interface AuthScreenProps {
@@ -557,13 +557,26 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   type="url"
                   value={serverDraft}
                   onChange={(e) => setServerDraft(e.target.value)}
-                  placeholder="http://localhost:3001 or https://..."
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const normalized = normalizeServerUrl(serverDraft);
+                      setServerDraft(normalized);
+                      setError('');
+                      onUpdateServerUrl(normalized);
+                      setShowServerInput(false);
+                    }
+                  }}
+                  placeholder="https://your-app.up.railway.app"
                   className="text-xs bg-transparent text-white placeholder-[#6E7A87] focus:outline-none w-56"
                 />
                 <button
                   type="button"
                   onClick={() => {
-                    onUpdateServerUrl(serverDraft.trim());
+                    const normalized = normalizeServerUrl(serverDraft);
+                    setServerDraft(normalized);
+                    setError('');
+                    onUpdateServerUrl(normalized);
                     setShowServerInput(false);
                   }}
                   className="text-xs font-semibold text-[#15E8D8] hover:underline"
