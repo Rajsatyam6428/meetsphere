@@ -220,6 +220,9 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
   );
   const isHostRef = useRef<boolean>(Boolean(initialRoomState.self?.isHost));
   isHostRef.current = Boolean(self.isHost);
+  const prevAllowMicRef = useRef<boolean>(
+    initialRoomState.permissions?.allowMic !== false
+  );
   const isMicLockedByHost = !self.isHost && (self.micLocked ?? !permissions.allowMic);
   const [videoOff, setVideoOff] = useState(initialVideoOff);
   const [noiseSuppression, setNoiseSuppression] = useState(initialNoiseSuppression);
@@ -720,11 +723,14 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
       setLocked(data.locked);
       setWaitingRoomEnabled(data.waitingRoomEnabled);
       setPermissions(data.permissions);
+      const prevAllowMic = prevAllowMicRef.current;
+      const nextAllowMic = data.permissions?.allowMic !== false;
+      prevAllowMicRef.current = nextAllowMic;
       if (!isHostRef.current && data.permissions) {
-        if (data.permissions.allowMic === false) {
+        if (!nextAllowMic) {
           setMuted(true);
           setSelf((prev) => ({ ...prev, muted: true, micLocked: true }));
-        } else if (data.permissions.allowMic === true) {
+        } else if (!prevAllowMic && nextAllowMic) {
           setSelf((prev) => ({ ...prev, micLocked: false }));
         }
       }
@@ -1970,12 +1976,20 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
                     videoOff: videoOffTarget,
                   })
                 }
-                onMuteAll={() =>
-                  socket.emit('host-mute-peer', { code, targetSocketId: 'all' })
-                }
-                onAllowMicAll={() =>
-                  socket.emit('host-unmute-peer', { code, targetSocketId: 'all' })
-                }
+                onMuteAll={() => {
+                  socket.emit('host-mute-peer', { code, targetSocketId: 'all' });
+                  socket.emit('host-update-settings', {
+                    code,
+                    permissions: { allowMic: false },
+                  });
+                }}
+                onAllowMicAll={() => {
+                  socket.emit('host-unmute-peer', { code, targetSocketId: 'all' });
+                  socket.emit('host-update-settings', {
+                    code,
+                    permissions: { allowMic: true },
+                  });
+                }}
                 onVotePoll={(pollId, optionId) =>
                   socket.emit('poll-vote', { code, pollId, optionId })
                 }
@@ -2030,12 +2044,24 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
                 onDenyWaiting={(target) =>
                   socket.emit('deny-waiting', { code, targetSocketId: target })
                 }
-                onMutePeer={(target) =>
-                  socket.emit('host-mute-peer', { code, targetSocketId: target })
-                }
-                onUnmutePeer={(target) =>
-                  socket.emit('host-unmute-peer', { code, targetSocketId: target })
-                }
+                onMutePeer={(target) => {
+                  socket.emit('host-mute-peer', { code, targetSocketId: target });
+                  if (target === 'all') {
+                    socket.emit('host-update-settings', {
+                      code,
+                      permissions: { allowMic: false },
+                    });
+                  }
+                }}
+                onUnmutePeer={(target) => {
+                  socket.emit('host-unmute-peer', { code, targetSocketId: target });
+                  if (target === 'all') {
+                    socket.emit('host-update-settings', {
+                      code,
+                      permissions: { allowMic: true },
+                    });
+                  }
+                }}
                 onCamControl={(target, videoOffTarget) =>
                   socket.emit('host-cam-control', {
                     code,

@@ -114,9 +114,15 @@ function emitRoomStateToHost(room) {
   }
 }
 
+function isActiveHostSocket(room) {
+  return Boolean(room.hostSocketId && room.participants.has(room.hostSocketId));
+}
+
 function admitSocketToRoom(socket, room, userInfo) {
+  const activeHostPresent = isActiveHostSocket(room);
   const isFirst = room.participants.size === 0;
-  const isHost = isFirst || (room.hostUserId && room.hostUserId === userInfo.userId);
+  const isHost =
+    isFirst || (!activeHostPresent && Boolean(room.hostUserId && room.hostUserId === userInfo.userId));
   if (isHost) {
     room.hostSocketId = socket.id;
     room.hostUserId = userInfo.userId;
@@ -233,8 +239,10 @@ io.on('connection', (socket) => {
       room.participants.delete(socket.id);
     }
 
+    const activeHostPresent = isActiveHostSocket(room);
     const willBeHost =
-      room.participants.size === 0 || (room.hostUserId && room.hostUserId === user.userId);
+      room.participants.size === 0 ||
+      (!activeHostPresent && Boolean(room.hostUserId && room.hostUserId === user.userId));
 
     if (room.locked && !willBeHost) {
       socket.emit('join-rejected', {
