@@ -207,7 +207,20 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
   const captionLangRef = useRef<string>(captionLanguage);
   captionLangRef.current = captionLanguage;
 
-  const [muted, setMuted] = useState(initialMuted);
+  const [muted, setMuted] = useState(
+    () =>
+      initialMuted ||
+      Boolean(
+        initialRoomState.self?.muted ||
+          initialRoomState.self?.micLocked ||
+          (!initialRoomState.self?.isHost &&
+            initialRoomState.permissions &&
+            initialRoomState.permissions.allowMic === false)
+      )
+  );
+  const isHostRef = useRef<boolean>(Boolean(initialRoomState.self?.isHost));
+  isHostRef.current = Boolean(self.isHost);
+  const isMicLockedByHost = !self.isHost && (self.micLocked ?? !permissions.allowMic);
   const [videoOff, setVideoOff] = useState(initialVideoOff);
   const [noiseSuppression, setNoiseSuppression] = useState(initialNoiseSuppression);
   const [virtualBg, setVirtualBg] = useState<VirtualBackgroundMode>(initialVirtualBg);
@@ -707,6 +720,14 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
       setLocked(data.locked);
       setWaitingRoomEnabled(data.waitingRoomEnabled);
       setPermissions(data.permissions);
+      if (!isHostRef.current && data.permissions) {
+        if (data.permissions.allowMic === false) {
+          setMuted(true);
+          setSelf((prev) => ({ ...prev, muted: true, micLocked: true }));
+        } else if (data.permissions.allowMic === true) {
+          setSelf((prev) => ({ ...prev, micLocked: false }));
+        }
+      }
       if (typeof data.tempChatSeconds === 'number') {
         setTempChatSeconds(data.tempChatSeconds);
       }
@@ -715,10 +736,28 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
       }
     };
 
-    const onForceMuted = () => {
+    const onForceMuted = (payload?: { locked?: boolean; reason?: string }) => {
+      const lockedByHost = payload?.locked !== false;
       setMuted(true);
+      setSelf((prev) => ({ ...prev, muted: true, micLocked: lockedByHost }));
       socket.emit('media-state-changed', { code, patch: { muted: true } });
-      showToast('The host muted your microphone.');
+      showToast(
+        payload?.reason === 'host-locked'
+          ? 'You cannot unmute until the host allows or unmutes you.'
+          : 'The host muted everyone. You cannot unmute until allowed.'
+      );
+    };
+
+    const onMicUnlocked = () => {
+      setSelf((prev) => ({ ...prev, micLocked: false }));
+      showToast('The host allowed participants to unmute.');
+    };
+
+    const onForceUnmuted = () => {
+      setSelf((prev) => ({ ...prev, micLocked: false, muted: false }));
+      setMuted(false);
+      socket.emit('media-state-changed', { code, patch: { muted: false } });
+      showToast('The host unmuted your microphone.');
     };
 
     const onForceCamOn = async () => {
@@ -878,6 +917,8 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
     socket.on('whiteboard-updated', onWhiteboardUpdated);
     socket.on('room-settings-updated', onRoomSettingsUpdated);
     socket.on('force-muted', onForceMuted);
+    socket.on('mic-unlocked', onMicUnlocked);
+    socket.on('force-unmuted', onForceUnmuted);
     socket.on('force-cam-on', onForceCamOn);
     socket.on('force-cam-off', onForceCamOff);
     socket.on('breakout-updated', onBreakoutUpdated);
@@ -926,6 +967,8 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
       socket.off('whiteboard-updated', onWhiteboardUpdated);
       socket.off('room-settings-updated', onRoomSettingsUpdated);
       socket.off('force-muted', onForceMuted);
+      socket.off('mic-unlocked', onMicUnlocked);
+      socket.off('force-unmuted', onForceUnmuted);
       socket.off('force-cam-on', onForceCamOn);
       socket.off('force-cam-off', onForceCamOff);
       socket.off('breakout-updated', onBreakoutUpdated);
@@ -1021,6 +1064,10 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
   }, [activePanel]);
 
   const toggleMic = () => {
+    if (muted && isMicLockedByHost) {
+      showToast('Microphone is locked by the host. Wait until they allow unmuting.');
+      return;
+    }
     const next = !muted;
     setMuted(next);
     setSelf((prev) => ({ ...prev, muted: next }));
@@ -1912,6 +1959,7 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
                 userId={profile.userId}
                 isHost={self.isHost}
                 participantCount={allParticipants.length}
+                allowMic={permissions.allowMic}
                 polls={polls}
                 actionItems={actionItems}
                 defaultAssignee={self.name}
@@ -1924,6 +1972,9 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
                 }
                 onMuteAll={() =>
                   socket.emit('host-mute-peer', { code, targetSocketId: 'all' })
+                }
+                onAllowMicAll={() =>
+                  socket.emit('host-unmute-peer', { code, targetSocketId: 'all' })
                 }
                 onVotePoll={(pollId, optionId) =>
                   socket.emit('poll-vote', { code, pollId, optionId })
@@ -1981,6 +2032,9 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
                 }
                 onMutePeer={(target) =>
                   socket.emit('host-mute-peer', { code, targetSocketId: target })
+                }
+                onUnmutePeer={(target) =>
+                  socket.emit('host-unmute-peer', { code, targetSocketId: target })
                 }
                 onCamControl={(target, videoOffTarget) =>
                   socket.emit('host-cam-control', {
@@ -2183,6 +2237,7 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
         code={code}
         isHost={self.isHost}
         muted={muted}
+        micLocked={isMicLockedByHost}
         videoOff={videoOff}
         captionsOn={captionsOn}
         handRaised={handRaised}

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Mic,
   MicOff,
+  Lock,
   Video,
   VideoOff,
   Captions,
@@ -46,6 +47,7 @@ interface BottomToolbarProps {
   code: string;
   isHost: boolean;
   muted: boolean;
+  micLocked?: boolean;
   videoOff: boolean;
   captionsOn: boolean;
   handRaised: boolean;
@@ -95,6 +97,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
   code,
   isHost,
   muted,
+  micLocked = false,
   videoOff,
   captionsOn,
   handRaised,
@@ -274,14 +277,26 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
         <button
           type="button"
           onClick={onToggleMic}
-          aria-label={muted ? 'Turn on microphone' : 'Turn off microphone'}
-          className={`w-12 h-12 rounded-2xl border flex items-center justify-center active:scale-95 transition-all cursor-pointer ${
-            muted
-              ? 'bg-white border-white text-[#161B21]'
-              : 'bg-[#232A32] border-[#2D3743] text-white'
+          aria-label={
+            muted && micLocked
+              ? 'Microphone locked by host'
+              : muted
+                ? 'Turn on microphone'
+                : 'Turn off microphone'
+          }
+          title={muted && micLocked ? 'Microphone locked by host' : undefined}
+          className={`relative w-12 h-12 rounded-2xl border flex items-center justify-center active:scale-95 transition-all cursor-pointer ${
+            muted && micLocked
+              ? 'bg-[#FF5A5F]/20 border-[#FF5A5F] text-[#FF8A8E]'
+              : muted
+                ? 'bg-white border-white text-[#161B21]'
+                : 'bg-[#232A32] border-[#2D3743] text-white'
           }`}
         >
           {muted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+          {muted && micLocked && (
+            <Lock className="w-3 h-3 absolute top-1.5 right-1.5 text-[#FF8A8E]" />
+          )}
         </button>
 
         {/* Raise Hand */}
@@ -552,11 +567,26 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             <button
               type="button"
               onClick={onToggleMic}
-              aria-label={muted ? 'Turn on microphone' : 'Turn off microphone'}
-              title={muted ? 'Turn on microphone' : 'Turn off microphone'}
-              className="h-10 w-10 sm:h-11 sm:w-11 rounded-2xl sm:rounded-r-none sm:rounded-l-2xl flex items-center justify-center text-white hover:bg-white/10 active:scale-95 transition-all duration-150 cursor-pointer"
+              aria-label={
+                muted && micLocked
+                  ? 'Microphone locked by host'
+                  : muted
+                    ? 'Turn on microphone'
+                    : 'Turn off microphone'
+              }
+              title={
+                muted && micLocked
+                  ? 'Microphone locked by host — wait for host to allow unmuting'
+                  : muted
+                    ? 'Turn on microphone'
+                    : 'Turn off microphone'
+              }
+              className="relative h-10 w-10 sm:h-11 sm:w-11 rounded-2xl sm:rounded-r-none sm:rounded-l-2xl flex items-center justify-center text-white hover:bg-white/10 active:scale-95 transition-all duration-150 cursor-pointer"
             >
               {muted ? <MicOff className="w-[18px] h-[18px]" /> : <Mic className="w-[18px] h-[18px]" />}
+              {muted && micLocked && (
+                <Lock className="w-2.5 h-2.5 absolute top-1.5 right-1.5 text-white" />
+              )}
             </button>
             <button
               type="button"

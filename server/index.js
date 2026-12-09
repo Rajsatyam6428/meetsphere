@@ -122,13 +122,15 @@ function admitSocketToRoom(socket, room, userInfo) {
     room.hostUserId = userInfo.userId;
   }
 
+  const micLocked = !isHost && !room.permissions.allowMic;
   const participant = {
     socketId: socket.id,
     userId: userInfo.userId,
     name: userInfo.name,
     avatarColor: userInfo.avatarColor || '#1A73E8',
     isHost,
-    muted: Boolean(userInfo.muted),
+    muted: micLocked ? true : Boolean(userInfo.muted),
+    micLocked,
     videoOff: Boolean(userInfo.videoOff),
     handRaised: false,
     screenSharing: false,
@@ -348,15 +350,27 @@ io.on('connection', (socket) => {
     const participant = room.participants.get(socket.id);
     if (!participant) return;
 
+    const sanitizedPatch = { ...(patch || {}) };
+    if (
+      'muted' in sanitizedPatch &&
+      sanitizedPatch.muted === false &&
+      !participant.isHost &&
+      participant.micLocked
+    ) {
+      participant.muted = true;
+      sanitizedPatch.muted = true;
+      socket.emit('force-muted', { locked: true, reason: 'host-locked' });
+    }
+
     const allowedKeys = ['muted', 'videoOff', 'handRaised', 'screenSharing', 'activeSpeaker'];
     for (const key of allowedKeys) {
-      if (key in patch) {
-        participant[key] = Boolean(patch[key]);
+      if (key in sanitizedPatch) {
+        participant[key] = Boolean(sanitizedPatch[key]);
       }
     }
     io.to(`room:${code}`).emit('peer-updated', {
       socketId: socket.id,
-      patch,
+      patch: sanitizedPatch,
     });
   });
 
@@ -727,6 +741,34 @@ io.on('connection', (socket) => {
     io.to(`room:${code}`).emit('recording-updated', room.recording);
   });
 
+  const broadcastRoomSettings = (room, code) => {
+    io.to(`room:${code}`).emit('room-settings-updated', {
+      locked: room.locked,
+      waitingRoomEnabled: room.waitingRoomEnabled,
+      permissions: room.permissions,
+      tempChatSeconds: room.tempChatSeconds,
+      password: room.password,
+    });
+  };
+
+  const setAllNonHostMicLock = (room, code, hostSocketId, lockMics) => {
+    room.permissions.allowMic = !lockMics;
+    broadcastRoomSettings(room, code);
+    for (const p of room.participants.values()) {
+      if (p.socketId === hostSocketId) continue;
+      p.micLocked = lockMics;
+      const patch = { micLocked: lockMics };
+      if (lockMics) {
+        p.muted = true;
+        patch.muted = true;
+        io.to(p.socketId).emit('force-muted', { locked: true });
+      } else {
+        io.to(p.socketId).emit('mic-unlocked');
+      }
+      io.to(`room:${code}`).emit('peer-updated', { socketId: p.socketId, patch });
+    }
+  };
+
   // Host Controls
   socket.on(
     'host-update-settings',
@@ -743,43 +785,55 @@ io.on('connection', (socket) => {
         room.password = password.trim();
         updateMeeting(code, { password: room.password });
       }
+      const prevAllowMic = room.permissions.allowMic;
       if (permissions && typeof permissions === 'object') {
         room.permissions = { ...room.permissions, ...permissions };
       }
-      io.to(`room:${code}`).emit('room-settings-updated', {
-        locked: room.locked,
-        waitingRoomEnabled: room.waitingRoomEnabled,
-        permissions: room.permissions,
-        tempChatSeconds: room.tempChatSeconds,
-        password: room.password,
-      });
+      if (prevAllowMic !== room.permissions.allowMic) {
+        setAllNonHostMicLock(room, code, socket.id, !room.permissions.allowMic);
+      } else {
+        broadcastRoomSettings(room, code);
+      }
     }
   );
 
-  socket.on('host-mute-peer', ({ code, targetSocketId }) => {
+  socket.on('host-mute-peer', ({ code: rawCode, targetSocketId }) => {
+    const code = normalizeCode(rawCode);
     const room = liveRooms.get(code);
     if (!room || room.hostSocketId !== socket.id) return;
     if (targetSocketId === 'all') {
-      for (const p of room.participants.values()) {
-        if (p.socketId !== socket.id) {
-          p.muted = true;
-          io.to(p.socketId).emit('force-muted');
-          io.to(`room:${code}`).emit('peer-updated', {
-            socketId: p.socketId,
-            patch: { muted: true },
-          });
-        }
-      }
-    } else {
-      const target = room.participants.get(targetSocketId);
-      if (target) {
-        target.muted = true;
-        io.to(targetSocketId).emit('force-muted');
-        io.to(`room:${code}`).emit('peer-updated', {
-          socketId: targetSocketId,
-          patch: { muted: true },
-        });
-      }
+      setAllNonHostMicLock(room, code, socket.id, true);
+      return;
+    }
+    const target = room.participants.get(targetSocketId);
+    if (target) {
+      target.muted = true;
+      target.micLocked = true;
+      io.to(targetSocketId).emit('force-muted', { locked: true });
+      io.to(`room:${code}`).emit('peer-updated', {
+        socketId: targetSocketId,
+        patch: { muted: true, micLocked: true },
+      });
+    }
+  });
+
+  socket.on('host-unmute-peer', ({ code: rawCode, targetSocketId }) => {
+    const code = normalizeCode(rawCode);
+    const room = liveRooms.get(code);
+    if (!room || room.hostSocketId !== socket.id) return;
+    if (targetSocketId === 'all') {
+      setAllNonHostMicLock(room, code, socket.id, false);
+      return;
+    }
+    const target = room.participants.get(targetSocketId);
+    if (target) {
+      target.micLocked = false;
+      target.muted = false;
+      io.to(targetSocketId).emit('force-unmuted');
+      io.to(`room:${code}`).emit('peer-updated', {
+        socketId: targetSocketId,
+        patch: { muted: false, micLocked: false },
+      });
     }
   });
 

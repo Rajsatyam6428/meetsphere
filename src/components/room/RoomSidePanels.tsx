@@ -7,6 +7,7 @@ import {
   Lock,
   Unlock,
   Shield,
+  Mic,
   MicOff,
   UserX,
   Send,
@@ -299,6 +300,7 @@ export const ParticipantsPanel: React.FC<{
   onAdmitWaiting: (socketId: string | 'all') => void;
   onDenyWaiting: (socketId: string) => void;
   onMutePeer: (socketId: string | 'all') => void;
+  onUnmutePeer: (socketId: string | 'all') => void;
   onCamControl: (socketId: string | 'all', videoOff: boolean) => void;
   onRemovePeer: (socketId: string) => void;
   onPinPeer: (socketId: string) => void;
@@ -322,6 +324,7 @@ export const ParticipantsPanel: React.FC<{
   onAdmitWaiting,
   onDenyWaiting,
   onMutePeer,
+  onUnmutePeer,
   onCamControl,
   onRemovePeer,
   onPinPeer,
@@ -409,13 +412,30 @@ export const ParticipantsPanel: React.FC<{
                   <VideoOff className="w-3.5 h-3.5" /> All cams off
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => onMutePeer('all')}
-                className="w-full py-2 rounded-lg border border-[#2D3743] text-xs font-medium text-[#E2E8F0] hover:bg-[#2D3743] inline-flex items-center justify-center gap-1.5"
-              >
-                <MicOff className="w-3.5 h-3.5" /> Mute all participants
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onMutePeer('all')}
+                  className={`py-2 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    !permissions.allowMic
+                      ? 'border-[#FF5A5F]/60 bg-[#FF5A5F]/15 text-[#FF8A8E]'
+                      : 'border-[#2D3743] text-[#E2E8F0] hover:bg-[#2D3743]'
+                  }`}
+                >
+                  <MicOff className="w-3.5 h-3.5" /> Mute all
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUnmutePeer('all')}
+                  className={`py-2 px-2.5 rounded-lg text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    !permissions.allowMic
+                      ? 'bg-[#15E8D8] text-[#0B1418] font-semibold hover:bg-[#12CFC0]'
+                      : 'border border-[#2D3743] text-[#E2E8F0] font-medium hover:bg-[#2D3743]'
+                  }`}
+                >
+                  <Mic className="w-3.5 h-3.5" /> Allow unmute
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -445,7 +465,12 @@ export const ParticipantsPanel: React.FC<{
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
-                {p.muted && <MicOff className="w-3.5 h-3.5 text-[#8A96A3] mr-1" />}
+                {p.muted && (
+                  <span className="inline-flex items-center gap-0.5 mr-1 text-[#8A96A3]">
+                    <MicOff className="w-3.5 h-3.5" />
+                    {p.micLocked && <Lock className="w-3 h-3 text-[#FF8A8E]" />}
+                  </span>
+                )}
                 {p.socketId !== selfSocketId && (
                   <button
                     type="button"
@@ -480,14 +505,25 @@ export const ParticipantsPanel: React.FC<{
                         <Video className="w-3.5 h-3.5" />
                       )}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onMutePeer(p.socketId)}
-                      title="Mute participant"
-                      className="p-1.5 rounded-full hover:bg-[#2D3743] text-[#8A96A3] hover:text-white"
-                    >
-                      <MicOff className="w-3.5 h-3.5" />
-                    </button>
+                    {p.muted ? (
+                      <button
+                        type="button"
+                        onClick={() => onUnmutePeer(p.socketId)}
+                        title="Allow & unmute participant"
+                        className="p-1.5 rounded-full hover:bg-[#2D3743] text-[#FF8A8E] hover:text-[#15E8D8]"
+                      >
+                        <Mic className="w-3.5 h-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onMutePeer(p.socketId)}
+                        title="Mute & lock participant mic"
+                        className="p-1.5 rounded-full hover:bg-[#2D3743] text-[#8A96A3] hover:text-white"
+                      >
+                        <MicOff className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onRemovePeer(p.socketId)}
@@ -529,6 +565,20 @@ export const ParticipantsPanel: React.FC<{
                 checked={waitingRoomEnabled}
                 onChange={(e) =>
                   onUpdateHostSettings({ waitingRoomEnabled: e.target.checked })
+                }
+                className="accent-[#15E8D8]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between text-xs cursor-pointer">
+              <span>Allow participants to unmute</span>
+              <input
+                type="checkbox"
+                checked={permissions.allowMic}
+                onChange={(e) =>
+                  onUpdateHostSettings({
+                    permissions: { allowMic: e.target.checked },
+                  })
                 }
                 className="accent-[#15E8D8]"
               />

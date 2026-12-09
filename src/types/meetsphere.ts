@@ -190,6 +190,7 @@ export interface Participant {
   avatarColor: string;
   isHost: boolean;
   muted: boolean;
+  micLocked?: boolean;
   videoOff: boolean;
   handRaised: boolean;
   screenSharing: boolean;

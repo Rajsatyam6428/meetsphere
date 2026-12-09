@@ -12,7 +12,9 @@ import {
   Gamepad2,
   Video,
   VideoOff,
+  Mic,
   MicOff,
+  Lock,
   Shield,
 } from 'lucide-react';
 import { ActionItem, Poll } from '../../types/meetsphere';
@@ -21,11 +23,13 @@ interface ManagementPanelProps {
   userId: string;
   isHost: boolean;
   participantCount: number;
+  allowMic: boolean;
   polls: Poll[];
   actionItems: ActionItem[];
   defaultAssignee: string;
   onCamControlAll: (videoOff: boolean) => void;
   onMuteAll: () => void;
+  onAllowMicAll: () => void;
   onVotePoll: (pollId: string, optionId: string) => void;
   onCreatePoll: (
     question: string,
@@ -41,11 +45,13 @@ export const ManagementPanel: React.FC<ManagementPanelProps> = ({
   userId,
   isHost,
   participantCount,
+  allowMic,
   polls,
   actionItems,
   defaultAssignee,
   onCamControlAll,
   onMuteAll,
+  onAllowMicAll,
   onVotePoll,
   onCreatePoll,
   onToggleActionItem,
@@ -111,14 +117,38 @@ export const ManagementPanel: React.FC<ManagementPanelProps> = ({
               All Cams Off
             </button>
           </div>
-          <button
-            type="button"
-            onClick={onMuteAll}
-            className="w-full py-1.5 rounded-lg border border-[#2D3743] bg-[#1E252C] text-[#E2E8F0] text-xs font-medium hover:bg-[#252E37] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <MicOff className="w-3.5 h-3.5" />
-            Mute All Mics
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={onMuteAll}
+              className={`py-2 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                !allowMic
+                  ? 'border-[#FF5A5F]/60 bg-[#FF5A5F]/15 text-[#FF8A8E]'
+                  : 'border-[#2D3743] bg-[#1E252C] text-[#E2E8F0] hover:bg-[#252E37]'
+              }`}
+            >
+              <MicOff className="w-3.5 h-3.5" />
+              Mute All
+            </button>
+            <button
+              type="button"
+              onClick={onAllowMicAll}
+              className={`py-2 px-2.5 rounded-lg text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                !allowMic
+                  ? 'bg-[#15E8D8] text-[#0B1418] font-semibold hover:bg-[#12CFC0]'
+                  : 'border border-[#2D3743] bg-[#1E252C] text-[#E2E8F0] font-medium hover:bg-[#252E37]'
+              }`}
+            >
+              <Mic className="w-3.5 h-3.5" />
+              Allow Unmute
+            </button>
+          </div>
+          {!allowMic && (
+            <p className="flex items-center gap-1.5 text-[11px] text-[#FF8A8E]">
+              <Lock className="w-3 h-3 shrink-0" />
+              Mics locked — others cannot unmute until you allow or unmute them.
+            </p>
+          )}
         </section>
       )}
 
