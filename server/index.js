@@ -1253,11 +1253,23 @@ export function startServer({
     process.env.MEETSPHERE_DATA_DIR = dataDir;
   }
 
-  if (fs.existsSync(distDir)) {
-    app.use(express.static(distDir));
+  const candidateDistDirs = [distDir, path.resolve(process.cwd(), 'dist')];
+  const effectiveDistDir = candidateDistDirs.find((dir) =>
+    fs.existsSync(path.join(dir, 'index.html'))
+  );
+
+  if (effectiveDistDir) {
+    app.use(express.static(effectiveDistDir));
     app.get('*', (req, res) => {
       if (req.path.startsWith('/api')) return res.status(404).json({ error: 'Not found' });
-      res.sendFile(path.join(distDir, 'index.html'));
+      res.sendFile(path.join(effectiveDistDir, 'index.html'));
+    });
+  } else {
+    app.get('*', (req, res) => {
+      if (req.path.startsWith('/api')) return res.status(404).json({ error: 'Not found' });
+      res.status(503).json({
+        error: 'Frontend build (dist/index.html) not found. Run "npm run build" before starting the server.',
+      });
     });
   }
 
@@ -1283,8 +1295,16 @@ export function startServer({
   });
 }
 
-const isDirectEntry =
-  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+let isDirectEntry = false;
+if (process.argv[1]) {
+  try {
+    isDirectEntry =
+      fs.realpathSync(fileURLToPath(import.meta.url)) ===
+      fs.realpathSync(process.argv[1]);
+  } catch {
+    isDirectEntry = import.meta.url === pathToFileURL(process.argv[1]).href;
+  }
+}
 
 if (isDirectEntry) {
   void startServer();

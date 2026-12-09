@@ -35,6 +35,8 @@ const AVATAR_COLORS = [
   '#B06000',
 ];
 
+const ENV_SERVER_URL = (import.meta.env.VITE_SERVER_URL || '').trim().replace(/\/+$/, '');
+
 export function getDefaultProfile(): UserProfile {
   try {
     const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
@@ -57,7 +59,7 @@ export function getDefaultProfile(): UserProfile {
         moodConsent: Boolean(parsed.moodConsent),
         breakReminderMinutes: Number(parsed.breakReminderMinutes) || 0,
         geminiApiKey: parsed.geminiApiKey || '',
-        serverUrl: parsed.serverUrl || '',
+        serverUrl: parsed.serverUrl || ENV_SERVER_URL,
         turnUrl: parsed.turnUrl || '',
         turnUsername: parsed.turnUsername || '',
         turnCredential: parsed.turnCredential || '',
@@ -80,7 +82,7 @@ export function getDefaultProfile(): UserProfile {
     moodConsent: false,
     breakReminderMinutes: 0,
     geminiApiKey: '',
-    serverUrl: '',
+    serverUrl: ENV_SERVER_URL,
     turnUrl: '',
     turnUsername: '',
     turnCredential: '',
@@ -104,7 +106,7 @@ export function getInitials(name: string): string {
 }
 
 export function getServerBaseUrl(overrideUrl?: string): string {
-  const raw = (overrideUrl ?? getDefaultProfile().serverUrl ?? '').trim();
+  const raw = (overrideUrl ?? getDefaultProfile().serverUrl ?? ENV_SERVER_URL ?? '').trim();
   if (raw) {
     return raw.replace(/\/+$/, '');
   }
