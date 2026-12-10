@@ -26,6 +26,7 @@ const VideoTile: React.FC<{
   onTogglePin: (socketId: string) => void;
 }> = ({ tile, isPinned, compact = false, mirrorLocal = true, onTogglePin }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
   const { participant, stream, isLocal, isScreenShare } = tile;
 
   const hasLiveVideo =
@@ -46,6 +47,27 @@ const VideoTile: React.FC<{
     }
   }, [stream, hasLiveVideo]);
 
+  // Always play remote audio via dedicated <audio> even when camera is off or unavailable
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el || isLocal || isScreenShare) return;
+    if (!stream) {
+      el.srcObject = null;
+      return;
+    }
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
+    }
+    const tryPlay = () => {
+      void el.play().catch(() => {});
+    };
+    tryPlay();
+    window.addEventListener('pointerdown', tryPlay, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', tryPlay);
+    };
+  }, [stream, isLocal, isScreenShare]);
+
   return (
     <div
       className={`group relative rounded-2xl overflow-hidden bg-[#1E252C] transition-all duration-200 flex items-center justify-center ${
@@ -54,12 +76,15 @@ const VideoTile: React.FC<{
           : 'border border-[#2A333D]'
       } ${compact ? 'h-24 sm:h-32 lg:h-36' : 'w-full h-full min-h-[130px] sm:min-h-[180px]'}`}
     >
+      {!isLocal && !isScreenShare && (
+        <audio ref={audioRef} autoPlay playsInline className="hidden" />
+      )}
       {hasLiveVideo ? (
         <video
           ref={videoRef}
           autoPlay
           playsInline
-          muted={isLocal}
+          muted
           className={`w-full h-full ${
             isScreenShare ? 'object-contain bg-[#11151A]' : 'object-cover'
           } ${isLocal && !isScreenShare && mirrorLocal ? '-scale-x-100' : ''}`}

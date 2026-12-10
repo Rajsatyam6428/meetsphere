@@ -876,7 +876,8 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('host-remove-peer', ({ code, targetSocketId }) => {
+  socket.on('host-remove-peer', ({ code: rawCode, targetSocketId }) => {
+    const code = normalizeCode(rawCode);
     const room = liveRooms.get(code);
     if (!room || room.hostSocketId !== socket.id) return;
     const targetSocket = io.sockets.sockets.get(targetSocketId);
@@ -890,7 +891,8 @@ io.on('connection', (socket) => {
     io.to(`room:${code}`).emit('peer-left', { socketId: targetSocketId });
   });
 
-  socket.on('host-end-meeting', ({ code }) => {
+  socket.on('host-end-meeting', ({ code: rawCode }) => {
+    const code = normalizeCode(rawCode);
     const room = liveRooms.get(code);
     if (!room || room.hostSocketId !== socket.id) return;
     io.to(`room:${code}`).emit('meeting-ended', {

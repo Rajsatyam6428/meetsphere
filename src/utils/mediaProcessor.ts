@@ -50,7 +50,17 @@ export class AudioNoiseProcessor {
     this.compressor.connect(this.analyser);
     this.analyser.connect(this.destination);
 
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+    }
+
     return this.destination.stream.getAudioTracks()[0] || null;
+  }
+
+  resume(): void {
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+    }
   }
 
   setNoiseSuppression(enabled: boolean): void {
@@ -63,6 +73,7 @@ export class AudioNoiseProcessor {
 
   getAudioLevel(): number {
     if (!this.analyser || !this.dataArray) return 0;
+    this.resume();
     this.analyser.getByteFrequencyData(this.dataArray);
     let sum = 0;
     for (let i = 0; i < this.dataArray.length; i++) {

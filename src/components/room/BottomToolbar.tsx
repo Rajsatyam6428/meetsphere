@@ -142,11 +142,23 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
   const toolbarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!isHost && openMenu === 'leave') {
+      setOpenMenu(null);
+    }
+  }, [isHost, openMenu]);
+
+  useEffect(() => {
     const t = window.setInterval(() => {
       setClock(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
     }, 15000);
     return () => clearInterval(t);
   }, []);
+
+  useEffect(() => {
+    if (!isHost && openMenu === 'leave') {
+      setOpenMenu(null);
+    }
+  }, [isHost, openMenu]);
 
   useEffect(() => {
     if (!recording.active || !recording.startedAt) {
@@ -239,7 +251,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
           >
             <PhoneOff className="w-5 h-5" />
           </button>
-          {openMenu === 'leave' && (
+          {openMenu === 'leave' && isHost && (
             <div className="fixed left-3 bottom-20 w-52 rounded-2xl bg-[#1E252C] border border-[#2D3743] shadow-2xl p-1.5 text-sm z-50 animate-popover-up">
               <button
                 type="button"
@@ -718,7 +730,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             <PhoneOff className="w-5 h-5" />
           </button>
 
-          {openMenu === 'leave' && (
+          {openMenu === 'leave' && isHost && (
             <div className="absolute bottom-14 left-1/2 -translate-x-1/2 w-52 rounded-2xl bg-[#1E252C] border border-[#2D3743] shadow-2xl p-1.5 text-sm animate-popover-up">
               <button
                 type="button"
