@@ -92,7 +92,7 @@ export const ManagementPanel: React.FC<ManagementPanelProps> = ({
 
   return (
     <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6 text-sm">
-      {isHost && participantCount > 1 && (
+      {isHost && (
         <section className="rounded-xl border border-[#2D3743] bg-[#161B21] p-3 space-y-2.5">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#15E8D8]">
             <Shield className="w-3.5 h-3.5" />
@@ -128,7 +128,7 @@ export const ManagementPanel: React.FC<ManagementPanelProps> = ({
             <MicOff className="w-3.5 h-3.5 shrink-0" />
             Mute all participants
           </button>
-          <label className="flex items-center justify-between gap-2 pt-0.5 text-xs text-[#E2E8F0] cursor-pointer select-none">
+          <label className="flex items-center justify-between gap-2 rounded-lg border border-[#2D3743] bg-[#1E252C] px-3 py-2 text-xs text-[#E2E8F0] cursor-pointer select-none">
             <span>Allow others to unmute</span>
             <input
               type="checkbox"

@@ -394,7 +394,7 @@ export const ParticipantsPanel: React.FC<{
             className="w-full rounded-lg bg-[#161B21] border border-[#2D3743] px-3 py-2 text-xs text-[#E2E8F0] placeholder:text-[#8A96A3] focus:border-[#15E8D8] focus:outline-none"
           />
 
-          {isHost && participants.length > 1 && (
+          {isHost && (
             <div className="space-y-2">
               <div className="grid grid-cols-2 gap-2">
                 <button
