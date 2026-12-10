@@ -230,7 +230,8 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
   const prevAllowMicRef = useRef<boolean>(
     initialRoomState.permissions?.allowMic !== false
   );
-  const isMicLockedByHost = !self.isHost && (self.micLocked ?? !permissions.allowMic);
+  const isMicLockedByHost =
+    !self.isHost && (self.micLocked === true || (!permissions.allowMic && self.micLocked !== false));
   const [videoOff, setVideoOff] = useState(initialVideoOff);
   const [noiseSuppression, setNoiseSuppression] = useState(initialNoiseSuppression);
   const [virtualBg, setVirtualBg] = useState<VirtualBackgroundMode>(initialVirtualBg);

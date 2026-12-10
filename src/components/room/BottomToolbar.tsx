@@ -571,9 +571,11 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
         <div className="relative flex items-center">
           <div
             className={`flex items-center rounded-2xl border transition-colors ${
-              muted
-                ? 'bg-[#FF5A5F] border-[#FF5A5F]'
-                : 'bg-[#232A32] border-[#2D3743]'
+              muted && micLocked
+                ? 'bg-[#FF5A5F]/20 border-[#FF5A5F] text-[#FF8A8E]'
+                : muted
+                  ? 'bg-[#FF5A5F] border-[#FF5A5F]'
+                  : 'bg-[#232A32] border-[#2D3743]'
             }`}
           >
             <button
@@ -588,16 +590,18 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
               }
               title={
                 muted && micLocked
-                  ? 'Microphone locked by host — wait for host to allow unmuting'
+                  ? 'Microphone locked by host — wait for host to enable "Allow others to unmute"'
                   : muted
                     ? 'Turn on microphone'
                     : 'Turn off microphone'
               }
-              className="relative h-10 w-10 sm:h-11 sm:w-11 rounded-2xl sm:rounded-r-none sm:rounded-l-2xl flex items-center justify-center text-white hover:bg-white/10 active:scale-95 transition-all duration-150 cursor-pointer"
+              className={`relative h-10 w-10 sm:h-11 sm:w-11 rounded-2xl sm:rounded-r-none sm:rounded-l-2xl flex items-center justify-center hover:bg-white/10 active:scale-95 transition-all duration-150 ${
+                muted && micLocked ? 'text-[#FF8A8E] cursor-not-allowed' : 'text-white cursor-pointer'
+              }`}
             >
               {muted ? <MicOff className="w-[18px] h-[18px]" /> : <Mic className="w-[18px] h-[18px]" />}
               {muted && micLocked && (
-                <Lock className="w-2.5 h-2.5 absolute top-1.5 right-1.5 text-white" />
+                <Lock className="w-2.5 h-2.5 absolute top-1.5 right-1.5 text-[#FF8A8E]" />
               )}
             </button>
             <button
