@@ -1236,6 +1236,23 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
     socket.emit('media-state-changed', { code, patch: { muted: next } });
   };
 
+  const handleSetAllowMic = (allowed: boolean) => {
+    setPermissions((prev) => ({ ...prev, allowMic: allowed }));
+    if (allowed) {
+      socket.emit('host-unmute-peer', {
+        code,
+        targetSocketId: 'all',
+        unmuteNow: false,
+      });
+    } else {
+      socket.emit('host-mute-peer', { code, targetSocketId: 'all' });
+    }
+    socket.emit('host-update-settings', {
+      code,
+      permissions: { allowMic: allowed },
+    });
+  };
+
   const toggleCam = () => {
     const next = !videoOff;
     setVideoOff(next);
@@ -2132,35 +2149,8 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
                     videoOff: videoOffTarget,
                   })
                 }
-                onMuteAll={() => {
-                  socket.emit('host-mute-peer', { code, targetSocketId: 'all' });
-                  socket.emit('host-update-settings', {
-                    code,
-                    permissions: { allowMic: false },
-                  });
-                }}
-                onAllowMicAll={() => {
-                  socket.emit('host-unmute-peer', {
-                    code,
-                    targetSocketId: 'all',
-                    unmuteNow: false,
-                  });
-                  socket.emit('host-update-settings', {
-                    code,
-                    permissions: { allowMic: true },
-                  });
-                }}
-                onUnmuteAll={() => {
-                  socket.emit('host-unmute-peer', {
-                    code,
-                    targetSocketId: 'all',
-                    unmuteNow: true,
-                  });
-                  socket.emit('host-update-settings', {
-                    code,
-                    permissions: { allowMic: true },
-                  });
-                }}
+                onMuteAll={() => handleSetAllowMic(false)}
+                onToggleAllowMic={(allowed) => handleSetAllowMic(allowed)}
                 onVotePoll={(pollId, optionId) =>
                   socket.emit('poll-vote', { code, pollId, optionId })
                 }
@@ -2216,26 +2206,22 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
                   socket.emit('deny-waiting', { code, targetSocketId: target })
                 }
                 onMutePeer={(target) => {
-                  socket.emit('host-mute-peer', { code, targetSocketId: target });
                   if (target === 'all') {
-                    socket.emit('host-update-settings', {
-                      code,
-                      permissions: { allowMic: false },
-                    });
+                    handleSetAllowMic(false);
+                    return;
                   }
+                  socket.emit('host-mute-peer', { code, targetSocketId: target });
                 }}
                 onUnmutePeer={(target, unmuteNow = false) => {
+                  if (target === 'all') {
+                    handleSetAllowMic(true);
+                    return;
+                  }
                   socket.emit('host-unmute-peer', {
                     code,
                     targetSocketId: target,
                     unmuteNow,
                   });
-                  if (target === 'all') {
-                    socket.emit('host-update-settings', {
-                      code,
-                      permissions: { allowMic: true },
-                    });
-                  }
                 }}
                 onCamControl={(target, videoOffTarget) =>
                   socket.emit('host-cam-control', {
@@ -2253,9 +2239,27 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
                 onSendHandshake={(targetSocketId) =>
                   socket.emit('send-handshake', { code, targetSocketId })
                 }
-                onUpdateHostSettings={(patch) =>
-                  socket.emit('host-update-settings', { code, ...patch })
-                }
+                onUpdateHostSettings={(patch) => {
+                  if (patch.permissions && typeof patch.permissions.allowMic === 'boolean') {
+                    handleSetAllowMic(patch.permissions.allowMic);
+                    const { allowMic: _ignored, ...restPermissions } = patch.permissions;
+                    const cleaned = {
+                      ...patch,
+                      permissions:
+                        Object.keys(restPermissions).length > 0 ? restPermissions : undefined,
+                    };
+                    if (
+                      cleaned.locked !== undefined ||
+                      cleaned.waitingRoomEnabled !== undefined ||
+                      cleaned.tempChatSeconds !== undefined ||
+                      cleaned.permissions
+                    ) {
+                      socket.emit('host-update-settings', { code, ...cleaned });
+                    }
+                    return;
+                  }
+                  socket.emit('host-update-settings', { code, ...patch });
+                }}
                 onClose={() => setActivePanel(null)}
               />
             )}
