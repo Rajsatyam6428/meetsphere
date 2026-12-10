@@ -127,8 +127,8 @@ export class VirtualBackgroundProcessor {
 
     this.mode = initialMode;
     const settings = videoTrack.getSettings();
-    const width = settings.width && settings.width > 0 ? Math.min(settings.width, 960) : 640;
-    const height = settings.height && settings.height > 0 ? Math.min(settings.height, 540) : 360;
+    const width = settings.width && settings.width > 0 ? Math.min(settings.width, 640) : 480;
+    const height = settings.height && settings.height > 0 ? Math.min(settings.height, 360) : 270;
 
     this.video = document.createElement('video');
     this.video.srcObject = new MediaStream([videoTrack]);

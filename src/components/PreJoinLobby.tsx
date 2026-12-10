@@ -117,8 +117,17 @@ export const PreJoinLobby: React.FC<PreJoinLobbyProps> = ({
             ? { deviceId: { exact: profile.preferredMicId }, noiseSuppression: true, echoCancellation: true }
             : { noiseSuppression: true, echoCancellation: true },
           video: profile.preferredCamId
-            ? { deviceId: { exact: profile.preferredCamId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-            : { width: { ideal: 1280 }, height: { ideal: 720 } },
+            ? {
+                deviceId: { exact: profile.preferredCamId },
+                width: { ideal: 960, max: 1280 },
+                height: { ideal: 540, max: 720 },
+                frameRate: { ideal: 24, max: 30 },
+              }
+            : {
+                width: { ideal: 960, max: 1280 },
+                height: { ideal: 540, max: 720 },
+                frameRate: { ideal: 24, max: 30 },
+              },
         });
         if (!active) {
           stream.getTracks().forEach((t) => t.stop());

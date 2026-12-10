@@ -120,7 +120,12 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
         credential: profile.turnCredential.trim() || undefined,
       });
     }
-    return { iceServers: servers };
+    return {
+      iceServers: servers,
+      bundlePolicy: 'max-bundle',
+      rtcpMuxPolicy: 'require',
+      iceCandidatePoolSize: 4,
+    };
   }, [profile.turnUrl, profile.turnUsername, profile.turnCredential]);
   const code: string = initialRoomState.code;
   const title: string = initialRoomState.title || `MeetSphere (${code})`;
@@ -261,6 +266,7 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const screenSendersRef = useRef<Map<string, RTCRtpSender>>(new Map());
   const stageContainerRef = useRef<HTMLDivElement>(null);
+  const ensureLiveMicTrackRef = useRef<() => Promise<boolean>>(async () => false);
   const activePanelRef = useRef<ActiveSidePanel>(activePanel);
   activePanelRef.current = activePanel;
 
@@ -484,7 +490,19 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
 
       const camStream = new MediaStream(tracksToSend);
       for (const track of tracksToSend) {
-        pc.addTrack(track, camStream);
+        const sender = pc.addTrack(track, camStream);
+        if (track.kind === 'video') {
+          try {
+            const params = sender.getParameters();
+            params.degradationPreference = 'maintain-framerate';
+            if (params.encodings && params.encodings.length > 0) {
+              params.encodings[0].maxBitrate = 900_000;
+            }
+            void sender.setParameters(params).catch(() => {});
+          } catch {
+            // ignore unsupported setParameters fields
+          }
+        }
       }
 
       // Ensure receive capability even if this client joined listen-only without mic or camera
@@ -516,6 +534,20 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
       pc.ontrack = (event) => {
         const track = event.track;
         const incomingStream = event.streams[0];
+        try {
+          const receiver = event.receiver as RTCRtpReceiver & {
+            playoutDelayHint?: number;
+            jitterBufferTarget?: number;
+          };
+          if ('playoutDelayHint' in receiver) {
+            receiver.playoutDelayHint = 0.05;
+          }
+          if ('jitterBufferTarget' in receiver) {
+            receiver.jitterBufferTarget = 40;
+          }
+        } catch {
+          // ignore unsupported jitter buffer hints
+        }
         setRemoteStreams((prev) => {
           const existing = prev[peerSocketId];
           if (!existing) {
@@ -805,6 +837,7 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
     const onForceUnmuted = () => {
       setSelf((prev) => ({ ...prev, micLocked: false, muted: false }));
       setMuted(false);
+      void ensureLiveMicTrackRef.current();
       socket.emit('media-state-changed', { code, patch: { muted: false } });
       showToast('The host unmuted your microphone.');
     };
@@ -1112,6 +1145,76 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
     }
   }, [activePanel]);
 
+  const ensureLiveMicTrack = useCallback(async (): Promise<boolean> => {
+    const existingAudio = processedAudioTrackRef.current;
+    if (existingAudio && existingAudio.readyState === 'live') {
+      return true;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return false;
+    }
+    try {
+      const micStream = await navigator.mediaDevices.getUserMedia({
+        audio: profile.preferredMicId
+          ? {
+              deviceId: { exact: profile.preferredMicId },
+              noiseSuppression,
+              echoCancellation: true,
+              autoGainControl: true,
+            }
+          : {
+              noiseSuppression,
+              echoCancellation: true,
+              autoGainControl: true,
+            },
+      });
+      const newAudioTrack = micStream.getAudioTracks()[0];
+      if (!newAudioTrack) return false;
+
+      const videoTracks = rawStreamRef.current?.getVideoTracks() || [];
+      const updatedRaw = new MediaStream([newAudioTrack, ...videoTracks]);
+      rawStreamRef.current = updatedRaw;
+      processedAudioTrackRef.current = newAudioTrack;
+
+      const audioProc = new AudioNoiseProcessor();
+      audioProc.init(updatedRaw, noiseSuppression);
+      audioProcRef.current?.dispose();
+      audioProcRef.current = audioProc;
+
+      const combined = new MediaStream(
+        [newAudioTrack, processedVideoTrackRef.current].filter(
+          (t): t is MediaStreamTrack => Boolean(t)
+        )
+      );
+      setLocalCameraStream(combined);
+
+      for (const [peerId, pc] of peerConnectionsRef.current.entries()) {
+        const audioTransceiver = pc
+          .getTransceivers()
+          .find((t) => t.receiver.track?.kind === 'audio' || t.sender.track?.kind === 'audio');
+        if (audioTransceiver) {
+          if (audioTransceiver.direction === 'recvonly') {
+            audioTransceiver.direction = 'sendrecv';
+          }
+          await audioTransceiver.sender.replaceTrack(newAudioTrack).catch(() => {});
+        } else {
+          pc.addTrack(newAudioTrack, combined);
+        }
+        try {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          socket.emit('webrtc-offer', { targetSocketId: peerId, offer });
+        } catch {
+          // ignore
+        }
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }, [code, noiseSuppression, profile.preferredMicId, socket]);
+  ensureLiveMicTrackRef.current = ensureLiveMicTrack;
+
   const toggleMic = async () => {
     if (muted && isMicLockedByHost) {
       showToast('Microphone is locked by the host. Wait until they allow unmuting.');
@@ -1121,78 +1224,10 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
     const next = !muted;
 
     if (!next) {
-      const existingAudio = processedAudioTrackRef.current;
-      if (!existingAudio || existingAudio.readyState !== 'live') {
-        if (!navigator.mediaDevices?.getUserMedia) {
-          showToast('No accessible microphone found on this device.');
-          return;
-        }
-        try {
-          const micStream = await navigator.mediaDevices.getUserMedia({
-            audio: profile.preferredMicId
-              ? {
-                  deviceId: { exact: profile.preferredMicId },
-                  noiseSuppression,
-                  echoCancellation: true,
-                  autoGainControl: true,
-                }
-              : {
-                  noiseSuppression,
-                  echoCancellation: true,
-                  autoGainControl: true,
-                },
-          });
-          const newAudioTrack = micStream.getAudioTracks()[0];
-          if (newAudioTrack) {
-            const videoTracks = rawStreamRef.current?.getVideoTracks() || [];
-            const updatedRaw = new MediaStream([newAudioTrack, ...videoTracks]);
-            rawStreamRef.current = updatedRaw;
-            processedAudioTrackRef.current = newAudioTrack;
-
-            const audioProc = new AudioNoiseProcessor();
-            audioProc.init(updatedRaw, noiseSuppression);
-            audioProcRef.current?.dispose();
-            audioProcRef.current = audioProc;
-
-            const combined = new MediaStream(
-              [newAudioTrack, processedVideoTrackRef.current].filter(
-                (t): t is MediaStreamTrack => Boolean(t)
-              )
-            );
-            setLocalCameraStream(combined);
-
-            for (const [peerId, pc] of peerConnectionsRef.current.entries()) {
-              const audioTransceiver = pc
-                .getTransceivers()
-                .find((t) => t.receiver.track?.kind === 'audio' || t.sender.track?.kind === 'audio');
-              if (audioTransceiver) {
-                if (audioTransceiver.direction === 'recvonly') {
-                  audioTransceiver.direction = 'sendrecv';
-                }
-                await audioTransceiver.sender.replaceTrack(newAudioTrack).catch(() => {});
-                try {
-                  const offer = await pc.createOffer();
-                  await pc.setLocalDescription(offer);
-                  socket.emit('webrtc-offer', { targetSocketId: peerId, offer });
-                } catch {
-                  // ignore
-                }
-              } else {
-                pc.addTrack(newAudioTrack, combined);
-                try {
-                  const offer = await pc.createOffer();
-                  await pc.setLocalDescription(offer);
-                  socket.emit('webrtc-offer', { targetSocketId: peerId, offer });
-                } catch {
-                  // ignore
-                }
-              }
-            }
-          }
-        } catch {
-          showToast('Microphone permission denied or unavailable.');
-          return;
-        }
+      const ok = await ensureLiveMicTrack();
+      if (!ok) {
+        showToast('Microphone permission denied or unavailable.');
+        return;
       }
     }
 
@@ -2105,7 +2140,22 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
                   });
                 }}
                 onAllowMicAll={() => {
-                  socket.emit('host-unmute-peer', { code, targetSocketId: 'all' });
+                  socket.emit('host-unmute-peer', {
+                    code,
+                    targetSocketId: 'all',
+                    unmuteNow: false,
+                  });
+                  socket.emit('host-update-settings', {
+                    code,
+                    permissions: { allowMic: true },
+                  });
+                }}
+                onUnmuteAll={() => {
+                  socket.emit('host-unmute-peer', {
+                    code,
+                    targetSocketId: 'all',
+                    unmuteNow: true,
+                  });
                   socket.emit('host-update-settings', {
                     code,
                     permissions: { allowMic: true },
@@ -2174,8 +2224,12 @@ export const MeetingRoom: React.FC<MeetingRoomProps> = ({
                     });
                   }
                 }}
-                onUnmutePeer={(target) => {
-                  socket.emit('host-unmute-peer', { code, targetSocketId: target });
+                onUnmutePeer={(target, unmuteNow = false) => {
+                  socket.emit('host-unmute-peer', {
+                    code,
+                    targetSocketId: target,
+                    unmuteNow,
+                  });
                   if (target === 'all') {
                     socket.emit('host-update-settings', {
                       code,

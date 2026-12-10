@@ -300,7 +300,7 @@ export const ParticipantsPanel: React.FC<{
   onAdmitWaiting: (socketId: string | 'all') => void;
   onDenyWaiting: (socketId: string) => void;
   onMutePeer: (socketId: string | 'all') => void;
-  onUnmutePeer: (socketId: string | 'all') => void;
+  onUnmutePeer: (socketId: string | 'all', unmuteNow?: boolean) => void;
   onCamControl: (socketId: string | 'all', videoOff: boolean) => void;
   onRemovePeer: (socketId: string) => void;
   onPinPeer: (socketId: string) => void;
@@ -412,28 +412,35 @@ export const ParticipantsPanel: React.FC<{
                   <VideoOff className="w-3.5 h-3.5" /> All cams off
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={() => onMutePeer('all')}
-                  className={`py-2 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`py-2 px-1.5 rounded-lg border text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                     !permissions.allowMic
                       ? 'border-[#FF5A5F]/60 bg-[#FF5A5F]/15 text-[#FF8A8E]'
                       : 'border-[#2D3743] text-[#E2E8F0] hover:bg-[#2D3743]'
                   }`}
                 >
-                  <MicOff className="w-3.5 h-3.5" /> Mute all
+                  <MicOff className="w-3.5 h-3.5 shrink-0" /> Mute all
                 </button>
                 <button
                   type="button"
-                  onClick={() => onUnmutePeer('all')}
-                  className={`py-2 px-2.5 rounded-lg text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  onClick={() => onUnmutePeer('all', false)}
+                  className={`py-2 px-1.5 rounded-lg border text-[11px] inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                     !permissions.allowMic
-                      ? 'bg-[#15E8D8] text-[#0B1418] font-semibold hover:bg-[#12CFC0]'
-                      : 'border border-[#2D3743] text-[#E2E8F0] font-medium hover:bg-[#2D3743]'
+                      ? 'border-[#15E8D8]/60 bg-[#15E8D8]/15 text-[#15E8D8] font-semibold hover:bg-[#15E8D8]/25'
+                      : 'border-[#2D3743] text-[#E2E8F0] font-medium hover:bg-[#2D3743]'
                   }`}
                 >
-                  <Mic className="w-3.5 h-3.5" /> Allow unmute
+                  <Mic className="w-3.5 h-3.5 shrink-0" /> Allow
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUnmutePeer('all', true)}
+                  className="py-2 px-1.5 rounded-lg bg-[#15E8D8] text-[#0B1418] text-[11px] font-semibold hover:bg-[#12CFC0] inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                >
+                  <Mic className="w-3.5 h-3.5 shrink-0" /> Unmute all
                 </button>
               </div>
             </div>

@@ -27,36 +27,44 @@ const VideoTile: React.FC<{
 }> = ({ tile, isPinned, compact = false, mirrorLocal = true, onTogglePin }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const lastVideoTrackIdRef = useRef<string | null>(null);
+  const lastAudioTrackIdRef = useRef<string | null>(null);
   const { participant, stream, isLocal, isScreenShare } = tile;
 
+  const liveVideoTrack =
+    stream?.getVideoTracks().find((t) => t.readyState === 'live') || null;
+  const liveAudioTrack =
+    stream?.getAudioTracks().find((t) => t.readyState === 'live') || null;
   const hasLiveVideo =
-    Boolean(stream) &&
-    stream!.getVideoTracks().some((t) => t.readyState === 'live') &&
-    (!participant.videoOff || Boolean(isScreenShare));
+    Boolean(liveVideoTrack) && (!participant.videoOff || Boolean(isScreenShare));
 
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
-    if (stream && hasLiveVideo) {
-      if (el.srcObject !== stream) {
-        el.srcObject = stream;
+    if (liveVideoTrack && hasLiveVideo) {
+      if (lastVideoTrackIdRef.current !== liveVideoTrack.id || !el.srcObject) {
+        el.srcObject = new MediaStream([liveVideoTrack]);
+        lastVideoTrackIdRef.current = liveVideoTrack.id;
       }
       void el.play().catch(() => {});
     } else {
       el.srcObject = null;
+      lastVideoTrackIdRef.current = null;
     }
-  }, [stream, hasLiveVideo]);
+  }, [liveVideoTrack, hasLiveVideo]);
 
-  // Always play remote audio via dedicated <audio> even when camera is off or unavailable
+  // Stabilize audio attachment by track ID so video/screen changes never interrupt or buffer audio
   useEffect(() => {
     const el = audioRef.current;
     if (!el || isLocal || isScreenShare) return;
-    if (!stream) {
+    if (!liveAudioTrack) {
       el.srcObject = null;
+      lastAudioTrackIdRef.current = null;
       return;
     }
-    if (el.srcObject !== stream) {
-      el.srcObject = stream;
+    if (lastAudioTrackIdRef.current !== liveAudioTrack.id || !el.srcObject) {
+      el.srcObject = new MediaStream([liveAudioTrack]);
+      lastAudioTrackIdRef.current = liveAudioTrack.id;
     }
     const tryPlay = () => {
       void el.play().catch(() => {});
@@ -66,7 +74,7 @@ const VideoTile: React.FC<{
     return () => {
       window.removeEventListener('pointerdown', tryPlay);
     };
-  }, [stream, isLocal, isScreenShare]);
+  }, [liveAudioTrack, isLocal, isScreenShare]);
 
   return (
     <div

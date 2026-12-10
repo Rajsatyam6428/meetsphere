@@ -759,7 +759,7 @@ io.on('connection', (socket) => {
     });
   };
 
-  const setAllNonHostMicLock = (room, code, hostSocketId, lockMics) => {
+  const setAllNonHostMicLock = (room, code, hostSocketId, lockMics, unmuteNow = false) => {
     room.permissions.allowMic = !lockMics;
     broadcastRoomSettings(room, code);
     for (const p of room.participants.values()) {
@@ -770,6 +770,10 @@ io.on('connection', (socket) => {
         p.muted = true;
         patch.muted = true;
         io.to(p.socketId).emit('force-muted', { locked: true });
+      } else if (unmuteNow) {
+        p.muted = false;
+        patch.muted = false;
+        io.to(p.socketId).emit('force-unmuted');
       } else {
         io.to(p.socketId).emit('mic-unlocked');
       }
@@ -825,12 +829,12 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('host-unmute-peer', ({ code: rawCode, targetSocketId }) => {
+  socket.on('host-unmute-peer', ({ code: rawCode, targetSocketId, unmuteNow = false }) => {
     const code = normalizeCode(rawCode);
     const room = liveRooms.get(code);
     if (!room || room.hostSocketId !== socket.id) return;
     if (targetSocketId === 'all') {
-      setAllNonHostMicLock(room, code, socket.id, false);
+      setAllNonHostMicLock(room, code, socket.id, false, Boolean(unmuteNow));
       return;
     }
     const target = room.participants.get(targetSocketId);

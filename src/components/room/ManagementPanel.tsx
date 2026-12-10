@@ -30,6 +30,7 @@ interface ManagementPanelProps {
   onCamControlAll: (videoOff: boolean) => void;
   onMuteAll: () => void;
   onAllowMicAll: () => void;
+  onUnmuteAll: () => void;
   onVotePoll: (pollId: string, optionId: string) => void;
   onCreatePoll: (
     question: string,
@@ -52,6 +53,7 @@ export const ManagementPanel: React.FC<ManagementPanelProps> = ({
   onCamControlAll,
   onMuteAll,
   onAllowMicAll,
+  onUnmuteAll,
   onVotePoll,
   onCreatePoll,
   onToggleActionItem,
@@ -117,30 +119,38 @@ export const ManagementPanel: React.FC<ManagementPanelProps> = ({
               All Cams Off
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
             <button
               type="button"
               onClick={onMuteAll}
-              className={`py-2 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`py-2 px-1.5 rounded-lg border text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                 !allowMic
                   ? 'border-[#FF5A5F]/60 bg-[#FF5A5F]/15 text-[#FF8A8E]'
                   : 'border-[#2D3743] bg-[#1E252C] text-[#E2E8F0] hover:bg-[#252E37]'
               }`}
             >
-              <MicOff className="w-3.5 h-3.5" />
+              <MicOff className="w-3.5 h-3.5 shrink-0" />
               Mute All
             </button>
             <button
               type="button"
               onClick={onAllowMicAll}
-              className={`py-2 px-2.5 rounded-lg text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`py-2 px-1.5 rounded-lg text-[11px] inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                 !allowMic
-                  ? 'bg-[#15E8D8] text-[#0B1418] font-semibold hover:bg-[#12CFC0]'
+                  ? 'border border-[#15E8D8]/60 bg-[#15E8D8]/15 text-[#15E8D8] font-semibold hover:bg-[#15E8D8]/25'
                   : 'border border-[#2D3743] bg-[#1E252C] text-[#E2E8F0] font-medium hover:bg-[#252E37]'
               }`}
             >
-              <Mic className="w-3.5 h-3.5" />
-              Allow Unmute
+              <Mic className="w-3.5 h-3.5 shrink-0" />
+              Allow
+            </button>
+            <button
+              type="button"
+              onClick={onUnmuteAll}
+              className="py-2 px-1.5 rounded-lg bg-[#15E8D8] text-[#0B1418] text-[11px] font-semibold hover:bg-[#12CFC0] inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+            >
+              <Mic className="w-3.5 h-3.5 shrink-0" />
+              Unmute All
             </button>
           </div>
           {!allowMic && (
